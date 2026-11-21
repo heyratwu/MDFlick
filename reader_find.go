@@ -22,7 +22,7 @@ type readerFind struct {
 
 type readerFindText struct {
 	text   string
-	starts []uint32
+	ranges []ui.TextMatch
 }
 
 func (a *readerWindow) showFind() {
@@ -78,10 +78,10 @@ func (s *readerFind) highlight(content ui.Element, revision uint64, dark bool) {
 		id := element.ID()
 		found := s.cache[id]
 		if found.text != text {
-			found = readerFindText{text: text, starts: readerMatchStarts(text, query, length)}
+			found = readerFindText{text: text, ranges: readerMatchRanges(text, query, length)}
 			s.cache[id] = found
 		}
-		s.count += len(found.starts)
+		s.count += len(found.ranges)
 	})
 	if s.current >= s.count {
 		s.current = max(0, s.count-1)
@@ -96,36 +96,58 @@ func (s *readerFind) highlight(content ui.Element, revision uint64, dark bool) {
 	}
 	current := s.current
 	content.VisitDocumentText(func(element ui.Element, _ string) {
-		starts := s.cache[element.ID()].starts
-		if len(starts) == 0 {
+		ranges := s.cache[element.ID()].ranges
+		if len(ranges) == 0 {
 			return
 		}
 		index := -1
-		if current >= 0 && current < len(starts) {
+		if current >= 0 && current < len(ranges) {
 			index = current
 		}
-		element.HighlightMatches(starts, length, index, normal, active, readerFindInset)
+		element.HighlightMatches(ranges, index, normal, active, readerFindInset)
 		if index >= 0 && s.reveal {
 			element.ScrollIntoView()
 			s.reveal = false
 		}
-		current -= len(starts)
+		current -= len(ranges)
 	})
 }
 
-func readerMatchStarts(text, foldedQuery string, length int) []uint32 {
-	// ToLower maps one rune to one rune, even if its UTF-8 width changes.
-	// Count runes in the folded text so the offsets still fit the original.
-	var starts []uint32
+func readerMatchRanges(text, foldedQuery string, length int) []ui.TextMatch {
+	// MyGo inserts an object and a word joiner before decorated links.
+	// Search the label text and map matches back to the layout's rune offsets.
+	const linkIcon = "\uFFFC\u2060"
+	folded := strings.ToLower(text)
+	var icons []int
 	offset := 0
-	for rest := strings.ToLower(text); ; {
+	for rest := folded; ; {
+		before, after, found := strings.Cut(rest, linkIcon)
+		if !found {
+			break
+		}
+		offset += utf8.RuneCountInString(before)
+		icons = append(icons, offset)
+		rest = after
+	}
+
+	var ranges []ui.TextMatch
+	offset, icon := 0, 0
+	for rest := strings.ReplaceAll(folded, linkIcon, ""); ; {
 		i := strings.Index(rest, foldedQuery)
 		if i < 0 {
-			return starts
+			return ranges
 		}
-		offset += utf8.RuneCountInString(rest[:i])
-		starts = append(starts, uint32(offset))
-		offset += length
+		start := offset + utf8.RuneCountInString(rest[:i])
+		end := start + length
+		for icon < len(icons) && icons[icon] <= start {
+			icon++
+		}
+		layoutStart := start + 2*icon
+		for icon < len(icons) && icons[icon] < end {
+			icon++
+		}
+		ranges = append(ranges, ui.TextMatch{Start: uint32(layoutStart), End: uint32(end + 2*icon)})
+		offset = end
 		rest = rest[i+len(foldedQuery):]
 	}
 }

@@ -30,20 +30,25 @@ func (n *node) visitDocumentText(visit func(Element, string)) {
 	}
 }
 
-type textMatches struct {
-	starts          []uint32
-	length, current int
-	color, active   Color
-	topInset        float32
+// TextMatch is a half-open range of rune offsets in display text.
+type TextMatch struct {
+	Start, End uint32
 }
 
-// HighlightMatches colors sorted, non-overlapping rune ranges of equal
-// length without reshaping the text. current is the active range's index
+type textMatches struct {
+	ranges        []TextMatch
+	current       int
+	color, active Color
+	topInset      float32
+}
+
+// HighlightMatches colors sorted, non-overlapping rune ranges without
+// reshaping the text. current is the active range's index
 // or -1. ScrollIntoView on the same element reveals the active range, with
 // topInset reserved above it in the nearest vertical scroll container.
-func (e Element) HighlightMatches(starts []uint32, length, current int, color, active Color, topInset float32) {
-	if n := e.node(); n != nil && len(starts) > 0 && n.kind == kindText && !n.isInline() {
-		n.matches = &textMatches{starts, length, current, color, active, topInset}
+func (e Element) HighlightMatches(ranges []TextMatch, current int, color, active Color, topInset float32) {
+	if n := e.node(); n != nil && len(ranges) > 0 && n.kind == kindText && !n.isInline() {
+		n.matches = &textMatches{ranges, current, color, active, topInset}
 	}
 }
 
@@ -76,18 +81,18 @@ func (bar *matchScrollbar) paint(p *Painter, scroll *node, track Rect) {
 			return
 		}
 		if m := n.matches; m != nil && n.tl != nil {
-			starts := m.starts
+			ranges := m.ranges
 			first := 0
 			top := n.y + n.contentY() - origin
 			for _, line := range n.tl.Lines {
-				if first == len(starts) {
+				if first == len(ranges) {
 					break
 				}
-				if int(starts[first]) >= line.End {
+				if int(ranges[first].Start) >= line.End {
 					continue
 				}
-				end := first + sort.Search(len(starts)-first, func(i int) bool {
-					return int(starts[first+i]) >= line.End
+				end := first + sort.Search(len(ranges)-first, func(i int) bool {
+					return int(ranges[first+i].Start) >= line.End
 				})
 				fraction := (top + line.Y + line.Height/2) / float32(scroll.contentH)
 				row := int(round(travel * p.scale * max(0, min(fraction, 1))))
@@ -122,8 +127,8 @@ func (bar *matchScrollbar) paint(p *Painter, scroll *node, track Rect) {
 func (p *Painter) textMatchBackgrounds(l *text.Layout, x, y float32, m *textMatches) {
 	for li := range l.Lines {
 		line := &l.Lines[li]
-		first := sort.Search(len(m.starts), func(i int) bool { return int(m.starts[i])+m.length > line.Start })
-		if first == len(m.starts) || int(m.starts[first]) >= line.End ||
+		first := sort.Search(len(m.ranges), func(i int) bool { return int(m.ranges[i].End) > line.Start })
+		if first == len(m.ranges) || int(m.ranges[first].Start) >= line.End ||
 			!p.visible(Rect{x + line.X, y + line.Y, line.Width, line.Height}, 0) {
 			continue
 		}
@@ -139,12 +144,12 @@ func (p *Painter) textMatchBackgrounds(l *text.Layout, x, y float32, m *textMatc
 				i++
 			}
 			end := g.Cluster + g.Runes
-			for k := first + sort.Search(len(m.starts)-first, func(j int) bool {
-				return int(m.starts[first+j])+m.length > g.Cluster
-			}); k < len(m.starts) && int(m.starts[k]) < end && g.Runes > 0; k++ {
-				start := int(m.starts[k])
+			for k := first + sort.Search(len(m.ranges)-first, func(j int) bool {
+				return int(m.ranges[first+j].End) > g.Cluster
+			}); k < len(m.ranges) && int(m.ranges[k].Start) < end && g.Runes > 0; k++ {
+				start := int(m.ranges[k].Start)
 				a := float32(max(start, g.Cluster)-g.Cluster) / float32(g.Runes)
-				b := float32(min(start+m.length, end)-g.Cluster) / float32(g.Runes)
+				b := float32(min(int(m.ranges[k].End), end)-g.Cluster) / float32(g.Runes)
 				if g.RTL {
 					a, b = 1-b, 1-a
 				}

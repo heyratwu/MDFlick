@@ -346,8 +346,8 @@ func reveal(e *node, o ScrollIntoViewOptions) {
 	x, y, w, h := e.x, e.y, e.w, e.h
 	var topInset float32
 	if m := e.matches; m != nil && m.current >= 0 && e.tl != nil {
-		start := int(m.starts[m.current])
-		if rects := e.tl.Selection(start, start+m.length); len(rects) > 0 {
+		match := m.ranges[m.current]
+		if rects := e.tl.Selection(int(match.Start), int(match.End)); len(rects) > 0 {
 			r := rects[0]
 			x, y, w, h = x+e.contentX()+r.X, y+e.contentY()+r.Y, r.W, r.H
 			topInset = m.topInset

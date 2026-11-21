@@ -1,18 +1,40 @@
 package main
 
 import (
+	_ "embed"
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"mdflick/internal/document"
 )
 
-func localDocumentIcon(dest string, size float32, color ui.Color) (markdown.InlineObject, bool) {
-	if localReaderPath(dest) == "" {
-		return markdown.InlineObject{}, false
+//go:embed resources/globe.svg
+var readerGlobeSVG []byte
+
+var readerGlobeIcon = ui.MustParseSVG(readerGlobeSVG)
+
+func readerLinkIcon(dest string, size float32, color ui.Color) (markdown.InlineObject, bool) {
+	path := localReaderPath(dest)
+	var icon *ui.SVG
+	switch {
+	case path == "":
+		scheme, _, _ := strings.Cut(dest, ":")
+		if (!strings.EqualFold(scheme, "http") && !strings.EqualFold(scheme, "https")) ||
+			document.NativePolicy().Link(dest) != document.OpenExternal {
+			return markdown.InlineObject{}, false
+		}
+		icon = readerGlobeIcon
+	case document.IsMarkdownPath(path):
+		icon = readerMarkdownIcon
 	}
 	return markdown.InlineObject{
 		Width: size * 1.04, Height: size * .72, Depth: size * .08,
 		Draw: func(p *ui.Painter, r ui.Rect) {
+			if icon != nil {
+				p.Icon(icon, ui.Rect{X: r.X, Y: r.Y, W: r.H, H: r.H}, color)
+				return
+			}
 			// Folded corner and two text lines, scaled with the link label.
 			x, y := r.X+size*.08, r.Y+size*.06
 			w, h, fold := size*.55, size*.68, size*.18

@@ -23,7 +23,7 @@ func TestNativeAdapterLinkContract(t *testing.T) {
 			for _, label := range []string{"OutsideLink", "AlignedLink", "TableLink"} {
 				visited = ""
 				text := label
-				if local {
+				if local || tc.Name == "http" || tc.Name == "https" {
 					text = "\uFFFC\u2060" + text
 				}
 				// Paragraph bounds span the prose column; click the glyphs
@@ -65,7 +65,7 @@ func TestNativeTableAnchorAndHeadingReference(t *testing.T) {
 	tt.Frame()
 	visited := ""
 	a.onLink = func(dest string) { visited = dest }
-	r, ok := tt.Find("Referenced")
+	r, ok := tt.Find("\uFFFC\u2060Referenced")
 	if !ok {
 		t.Fatal("heading reference missing")
 	}

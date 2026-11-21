@@ -114,7 +114,7 @@ func (a *readerWindow) documentView(c *ui.Context) {
 		a.md.Block = a.nativeHTMLBlock
 		a.md.OnLink = a.linkHandler(c)
 		a.md.LinkIcon = func(dest string, size float32) (markdown.InlineObject, bool) {
-			return localDocumentIcon(dest, size, a.md.Theme.Link)
+			return readerLinkIcon(dest, size, a.md.Theme.Link)
 		}
 		finishDiagrams := a.beginDiagramFrame(c)
 		defer finishDiagrams()

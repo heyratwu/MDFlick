@@ -46,7 +46,7 @@ func TestWideTableKeepsReferences(t *testing.T) {
 	a.onLink = func(url string) { clicked = url }
 	prepareTestReader(t, a)
 	tt := ui.NewTester(a.view, 1600, 1000)
-	if err := tt.Click("Table link"); err != nil {
+	if err := tt.Click("\uFFFC\u2060Table link"); err != nil {
 		t.Fatal(err)
 	}
 	if clicked != "https://example.com" {

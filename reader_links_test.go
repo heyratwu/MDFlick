@@ -9,6 +9,36 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestReaderWebLinkIcons(t *testing.T) {
+	a := &readerWindow{documentSession: documentSession{
+		path: "/tmp/web-links.md",
+		source: "[HTTP link](http://example.com) [HTTPS link][web]\n\n" +
+			"<https://example.com/direct> [Email](mailto:reader@example.com)\n\n" +
+			"[web]: https://example.com/reference",
+	}}
+	prepareTestReader(t, a)
+	var opened string
+	a.onLink = func(dest string) { opened = dest }
+	tt := ui.NewTester(a.view, 900, 720)
+	for _, tc := range []struct{ label, dest string }{
+		{"HTTP link", "http://example.com"},
+		{"HTTPS link", "https://example.com/reference"},
+		{"https://example.com/direct", "https://example.com/direct"},
+	} {
+		r, ok := tt.Find("\uFFFC\u2060" + tc.label)
+		if !ok {
+			t.Fatalf("missing icon for %q in %q", tc.label, tt.Texts())
+		}
+		tt.ClickAt(r.X+3, r.Y+r.H/2)
+		if opened != tc.dest {
+			t.Fatalf("%q opened %q, want %q", tc.label, opened, tc.dest)
+		}
+	}
+	if _, ok := tt.Find("\uFFFC\u2060Email"); ok {
+		t.Fatal("email link has a web icon")
+	}
+}
+
 func TestReaderLocalDocumentLinks(t *testing.T) {
 	base := t.TempDir()
 	absolute := filepath.Join(base, "absolute.md")

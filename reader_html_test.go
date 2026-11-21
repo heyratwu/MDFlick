@@ -70,7 +70,7 @@ func TestReaderAlignedLinksAndReload(t *testing.T) {
 	clicked := ""
 	a.onLink = func(dest string) { clicked = dest }
 	tt.Frame()
-	if err := tt.Click("Go"); err != nil {
+	if err := tt.Click("\uFFFC\u2060Go"); err != nil {
 		t.Fatal(err)
 	}
 	if clicked != "https://example.com" {
@@ -90,7 +90,7 @@ func TestReaderAlignedLinksAndReload(t *testing.T) {
 	a.source = "# Reloaded\n\nPlain text\n"
 	prepareTestReader(t, a)
 	tt.Frame()
-	if !tt.HasText("Reloaded") || tt.HasText("Go") || len(a.prepared.ranges) != 0 {
+	if !tt.HasText("Reloaded") || tt.HasText("\uFFFC\u2060Go") || len(a.prepared.ranges) != 0 {
 		t.Fatal("stale converted document", tt.Texts())
 	}
 }
