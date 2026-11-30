@@ -20,6 +20,8 @@ type readerWindow struct {
 	documentSession
 	textPreview      *editor.State
 	textWrap         bool
+	sourceView       bool
+	sourceViewState  *editor.State
 	preview          ui.ImageSource
 	images           *imageStore
 	imageScheduler   *imageScheduler
@@ -102,6 +104,8 @@ func (a *readerWindow) documentView(c *ui.Context) {
 		a.imagePreview(c)
 	} else if a.textPreview != nil {
 		a.textPreviewView(c)
+	} else if a.sourceView {
+		a.sourceViewView(c)
 	} else {
 		a.observePresentation(c)
 		if a.md == nil {
@@ -190,6 +194,8 @@ func (a *readerWindow) loadDocumentResult(refresh bool, ready *readerLoadResult)
 	} else {
 		ctx, generation = a.beginLoad()
 		a.textPreview = nil
+		a.sourceView = false
+		a.sourceViewState = nil
 		a.scroll = ui.ScrollState{}
 		a.find.reset()
 		a.find.focus = a.find.open
@@ -246,6 +252,7 @@ func (a *readerWindow) loadDocumentResult(refresh bool, ready *readerLoadResult)
 				return
 			}
 			a.closeDiagrams()
+			a.sourceViewState = nil
 		} else {
 			if !a.completePrepared(generation, source, prepared, err) {
 				return
@@ -310,6 +317,8 @@ func (a *readerWindow) close() {
 	}
 	a.documentSession.close()
 	a.textPreview = nil
+	a.sourceView = false
+	a.sourceViewState = nil
 	a.releaseImages()
 	a.closeDiagrams()
 	a.resources.record("native.closed")

@@ -78,3 +78,16 @@ func (a *readerWindow) textPreviewView(c *ui.Context) {
 func (a *readerWindow) toggleTextWrap() {
 	a.textWrap = !a.textWrap
 }
+
+func (a *readerWindow) sourceViewView(c *ui.Context) {
+	if a.sourceViewState == nil {
+		a.sourceViewState = newTextPreview(a.path, a.source)
+	}
+	a.sourceViewState.SoftWrap = a.textWrap
+	a.sourceViewState.OnToggleSoftWrap = a.toggleTextWrap
+	editor.View(c.Key(a.path), a.sourceViewState).FillWidth().Grow(1).MinHeight(0).AutoFocus()
+}
+
+func (a *readerWindow) toggleSourceView() {
+	a.sourceView = !a.sourceView
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/egoist/mygo/ui/markdown/parser"
+	"mdflick/internal/document"
 	"mdflick/internal/typography"
 )
 
@@ -20,10 +21,14 @@ const readerTitleBarHeight = 40
 //go:embed resources/text-wrap.svg
 var readerWrapSVG []byte
 
+//go:embed resources/file-code-corner.svg
+var readerSourceViewSVG []byte
+
 var (
-	readerCopyIcon  = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.6V3.2A1.7 1.7 0 0 0 8.8 1.5H4.2A1.7 1.7 0 0 0 2.5 3.2v4.6a1.7 1.7 0 0 0 1.7 1.7h.4"/></svg>`))
-	readerCheckIcon = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>`))
-	readerWrapIcon  = ui.MustParseSVG(readerWrapSVG)
+	readerCopyIcon       = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6"/><path d="M10.5 3.6V3.2A1.7 1.7 0 0 0 8.8 1.5H4.2A1.7 1.7 0 0 0 2.5 3.2v4.6a1.7 1.7 0 0 0 1.7 1.7h.4"/></svg>`))
+	readerCheckIcon      = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7"/></svg>`))
+	readerWrapIcon       = ui.MustParseSVG(readerWrapSVG)
+	readerSourceViewIcon = ui.MustParseSVG(readerSourceViewSVG)
 )
 
 func (a *readerWindow) title() string {
@@ -50,6 +55,9 @@ func (a *readerWindow) titleBar(c *ui.Context) {
 	if a.textPreview != nil {
 		rightInset += 32
 	}
+	if a.path != "" && document.IsMarkdownPath(a.path) && !a.loading && a.failure == "" {
+		rightInset += 32
+	}
 	inset := max(bar.Left+52, rightInset)
 	ui.Row(c).Height(readerTitleBarHeight).Shrink(0).Padding(0, inset).
 		Background(background).Center().DragWindow().Children(func() {
@@ -64,6 +72,18 @@ func (a *readerWindow) titleBar(c *ui.Context) {
 		ui.Text(c, a.title()).FontSize(13).FontWeight(500).TextColor(foreground).MaxWidth(600)
 		if a.path != "" && !isPreviewImagePath(a.path) && !a.loading && a.failure == "" {
 			copyLabel := "复制 Markdown 全文"
+			if document.IsMarkdownPath(a.path) {
+				sourceLabel := "查看源码"
+				if a.sourceView {
+					sourceLabel = "查看预览"
+				}
+				source := ui.ButtonBase(c).Key("toggle-source-view").Absolute().Right(bar.Right+44).Top(6).
+					Size(28, 28).Radius(5).Center().Label(sourceLabel).Tooltip(sourceLabel).OnClick(a.toggleSourceView)
+				if a.sourceView || source.Hovered() {
+					source.Background(foreground.Alpha(0.08))
+				}
+				source.Children(func() { ui.Icon(c, readerSourceViewIcon).Size(16, 16).TextColor(foreground) })
+			}
 			if a.textPreview != nil {
 				copyLabel = "复制文件全文"
 				wrap := ui.ToggleBase(c.Key("toggle-text-wrap"), &a.textWrap).Absolute().Right(bar.Right+44).Top(6).

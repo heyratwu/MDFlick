@@ -8,6 +8,53 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+func TestReaderSourceViewToggle(t *testing.T) {
+	const label = "查看源码"
+	a := &readerWindow{documentSession: documentSession{path: "/tmp/one.md", source: "# Reading\n\nSome *text*.\n"}}
+	prepareTestReader(t, a)
+	tt := ui.NewTester(a.view, 900, 720)
+	tt.SetTitleBar(ui.TitleBar{Height: 40, Left: 78})
+	if _, ok := tt.Find("Reading"); !ok {
+		t.Fatal("expected rendered heading before toggling")
+	}
+	if err := tt.Click(label); err != nil {
+		t.Fatal(err)
+	}
+	if !a.sourceView || a.sourceViewState == nil {
+		t.Fatal("click did not switch to source view")
+	}
+	if info, ok := tt.AccessByRole(ui.RoleTextField, "one.md"); !ok || info.Value != a.source {
+		t.Fatalf("source view did not show raw Markdown: %+v", info)
+	}
+	if lang := a.sourceViewState.Buffer.Language(); lang == nil || lang.Name != "Markdown" {
+		t.Fatalf("source view missing Markdown highlighting: %+v", lang)
+	}
+	tt.Command("selectAll")
+	tt.Command("copy")
+	if got := tt.Clipboard(); got != a.source {
+		t.Fatalf("source view selection copy = %q", got)
+	}
+	if err := tt.Click("查看预览"); err != nil {
+		t.Fatal(err)
+	}
+	if a.sourceView {
+		t.Fatal("second click did not restore the rendered preview")
+	}
+	if _, ok := tt.Find("Reading"); !ok {
+		t.Fatal("expected rendered heading after toggling back")
+	}
+}
+
+func TestReaderSourceViewHiddenForNonMarkdown(t *testing.T) {
+	path := "/tmp/notes.txt"
+	a := &readerWindow{documentSession: documentSession{path: path}, textPreview: newTextPreview(path, "plain text")}
+	tt := ui.NewTester(a.view, 600, 480)
+	tt.SetTitleBar(ui.TitleBar{Height: 40, Left: 78})
+	if _, ok := tt.Access("查看源码"); ok {
+		t.Fatal("source view toggle is visible for a non-Markdown file")
+	}
+}
+
 func TestReaderWideBlocks(t *testing.T) {
 	a := &readerWindow{documentSession: documentSession{path: "/tmp/wide.md", source: "# Reading\n\n" + strings.Repeat("Readable prose with a comfortable line length. ", 15) + "\n\n```go\n" + strings.Repeat("long_code_", 30) + "\n```\n\n|" + strings.Repeat(" Column |", 12) + "\n|" + strings.Repeat(" --- |", 12) + "\n|" + strings.Repeat(" content |", 11) + " finalcell |" + "\n"}}
 	prepareTestReader(t, a)
