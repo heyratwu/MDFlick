@@ -82,9 +82,9 @@ func (a *readerWindow) toggleTextWrap() {
 func (a *readerWindow) sourceViewView(c *ui.Context) {
 	if a.sourceViewState == nil {
 		a.sourceViewState = newTextPreview(a.path, a.source)
+		// Markdown source reads best wrapped; there is no toolbar toggle for it.
+		a.sourceViewState.SoftWrap = true
 	}
-	a.sourceViewState.SoftWrap = a.textWrap
-	a.sourceViewState.OnToggleSoftWrap = a.toggleTextWrap
 	editor.View(c.Key(a.path), a.sourceViewState).FillWidth().Grow(1).MinHeight(0).AutoFocus()
 }
 

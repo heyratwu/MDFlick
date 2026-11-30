@@ -29,6 +29,9 @@ func TestReaderSourceViewToggle(t *testing.T) {
 	if lang := a.sourceViewState.Buffer.Language(); lang == nil || lang.Name != "Markdown" {
 		t.Fatalf("source view missing Markdown highlighting: %+v", lang)
 	}
+	if !a.sourceViewState.SoftWrap {
+		t.Fatal("source view did not default to soft wrap")
+	}
 	tt.Command("selectAll")
 	tt.Command("copy")
 	if got := tt.Clipboard(); got != a.source {
