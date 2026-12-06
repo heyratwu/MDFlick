@@ -104,8 +104,16 @@ jobs:
           for asset in "${assets[@]}"; do
             test -s "$asset"
           done
+          # Version-free copies keep https://github.com/heyratwu/MDFlick/releases/latest/download/<name> stable.
+          stable=()
+          for asset in "${assets[@]}"; do
+            stable+=("${asset/$version-/}")
+          done
+          for index in "${!assets[@]}"; do
+            cp "${assets[$index]}" "${stable[$index]}"
+          done
           notes="$RUNNER_TEMP/release-notes.md"
           git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" > "$notes"
           printf '\nmacOS packages are ad hoc signed and have not been notarized by Apple.\n' >> "$notes"
-          gh release create "$RELEASE_TAG" "${assets[@]}" \
+          gh release create "$RELEASE_TAG" "${assets[@]}" "${stable[@]}" \
             --verify-tag --title "MDFlick $RELEASE_TAG" --notes-file "$notes"
